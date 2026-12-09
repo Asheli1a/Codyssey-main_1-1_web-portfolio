@@ -1,5 +1,5 @@
 // ==========================================================================
-// 포트폴리오 인터랙션 (3단계 인터랙션, 4단계 폼 검증)
+// 포트폴리오 인터랙션 (3단계 인터랙션, 4단계 폼 검증, 5단계 GitHub API)
 // 흐름: 이벤트 → 상태(state) 변경 → render 함수가 DOM을 갱신
 // 기준값은 아래 CONFIG에서만 바꾼다(README에 명시).
 // ==========================================================================
@@ -11,6 +11,8 @@ const CONFIG = {
   desktopMin: 768, // 이 폭(px) 이상이면 햄버거 대신 가로 메뉴
   themeKey: 'portfolio-theme', // localStorage 키
   messageMinLength: 10, // 문의 메시지 최소 글자 수
+  githubUser: 'Asheli1a', // Projects에 보여 줄 GitHub 계정
+  apiTimeoutMs: 10000, // GitHub API 응답을 기다리는 최대 시간
 };
 
 // ---- 요소 선택 ------------------------------------------------------------
@@ -292,6 +294,153 @@ const initForm = () => {
   });
 };
 
+// ---- Projects: GitHub API 연동 ------------------------------------------------
+// 흐름: 호출 시작/완료/실패 → projectsState.status 변경 → renderProjects가 화면 갱신
+// status: 'loading'(요청 중) | 'success'(카드 표시) | 'error'(실패, 재시도 버튼) | 'empty'(목록 없음)
+const projectsStatus = document.querySelector('#projects-status');
+const projectsList = document.querySelector('#projects-list');
+
+const projectsState = {
+  status: 'loading',
+  repos: [],
+  errorDetail: '',
+  requesting: false, // 요청이 진행 중인지(중복 호출 방지용)
+};
+
+// 저장소 이름과 설명은 외부 데이터이므로 innerHTML에 넣기 전에 반드시 이스케이프한다.
+const escapeHtml = (text) =>
+  String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+const formatDate = (isoString) => {
+  const date = new Date(isoString);
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('ko-KR');
+};
+
+// 저장소 한 개를 카드 HTML로 만든다(구조분해 할당 + 템플릿 리터럴).
+const createRepoCard = (repo) => {
+  const { name, description, html_url: url, language, stargazers_count: stars, pushed_at: pushedAt } = repo;
+  // GitHub 주소가 아닌 링크는 쓰지 않는다.
+  const safeUrl = typeof url === 'string' && url.startsWith('https://github.com/') ? url : '#';
+  const updated = formatDate(pushedAt);
+
+  return `
+    <article class="project-card">
+      <h3 class="project-card__name">
+        <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(name)}</a>
+      </h3>
+      <p class="project-card__desc">${description ? escapeHtml(description) : '설명이 없습니다.'}</p>
+      <div class="project-card__meta">
+        ${language ? `<span class="project-card__lang">${escapeHtml(language)}</span>` : ''}
+        <span>★ ${escapeHtml(stars)}</span>
+        ${updated ? `<span>업데이트 ${escapeHtml(updated)}</span>` : ''}
+      </div>
+    </article>
+  `;
+};
+
+// 상태 → DOM
+const renderProjects = () => {
+  const { status, repos, errorDetail } = projectsState;
+
+  if (status === 'loading') {
+    projectsList.innerHTML = '';
+    projectsStatus.innerHTML = `
+      <span class="projects__spinner" aria-hidden="true"></span>
+      <p class="projects__message">프로젝트를 불러오는 중...</p>
+    `;
+    return;
+  }
+
+  if (status === 'error') {
+    projectsList.innerHTML = '';
+    projectsStatus.innerHTML = `
+      <p class="projects__message projects__message--error">프로젝트를 불러올 수 없습니다.</p>
+      <p class="projects__message">${escapeHtml(errorDetail)}</p>
+      <button class="btn btn--secondary projects__retry" type="button">다시 시도</button>
+    `;
+    return;
+  }
+
+  if (status === 'empty') {
+    projectsList.innerHTML = '';
+    projectsStatus.innerHTML = '<p class="projects__message">표시할 프로젝트가 없습니다.</p>';
+    return;
+  }
+
+  // success: map으로 저장소 배열을 카드 HTML 배열로 바꿔 한 번에 넣는다.
+  projectsStatus.innerHTML = '';
+  projectsList.innerHTML = repos.map(createRepoCard).join('');
+};
+
+// HTTP 오류 코드별로 사용자에게 보여 줄 안내를 정한다.
+const createHttpError = (response) => {
+  const error = new Error(`HTTP ${response.status}`);
+  if (response.status === 403 || response.status === 429) {
+    error.userMessage =
+      'GitHub API 요청 한도를 초과했습니다(인증 없이는 시간당 60회). 잠시 후 다시 시도해 주세요.';
+  } else if (response.status === 404) {
+    error.userMessage = 'GitHub 계정을 찾을 수 없습니다. 계정 이름 설정을 확인해 주세요.';
+  } else {
+    error.userMessage = `GitHub 서버에서 오류가 발생했습니다(HTTP ${response.status}).`;
+  }
+  return error;
+};
+
+const getErrorDetail = (error) => {
+  if (error.userMessage) return error.userMessage;
+  if (error.name === 'AbortError') return '응답이 너무 오래 걸려 요청을 중단했습니다.';
+  return '네트워크 연결을 확인한 뒤 다시 시도해 주세요.';
+};
+
+const loadProjects = async () => {
+  if (projectsState.requesting) return; // 요청 중에 재시도 버튼을 연타해도 중복 호출하지 않는다.
+
+  projectsState.status = 'loading';
+  projectsState.requesting = true;
+  renderProjects();
+
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), CONFIG.apiTimeoutMs);
+
+  try {
+    const url = `https://api.github.com/users/${CONFIG.githubUser}/repos?per_page=100`;
+    const response = await fetch(url, {
+      headers: { Accept: 'application/vnd.github+json' },
+      signal: controller.signal,
+    });
+
+    if (!response.ok) throw createHttpError(response);
+
+    const data = await response.json();
+    if (!Array.isArray(data)) throw new Error('예상하지 못한 응답 형식');
+
+    // 최근에 업데이트한 저장소가 먼저 오도록 정렬한다(원본 배열은 건드리지 않는다).
+    projectsState.repos = [...data].sort((a, b) => new Date(b.pushed_at) - new Date(a.pushed_at));
+    projectsState.status = projectsState.repos.length > 0 ? 'success' : 'empty';
+  } catch (error) {
+    projectsState.repos = [];
+    projectsState.errorDetail = getErrorDetail(error);
+    projectsState.status = 'error';
+  } finally {
+    window.clearTimeout(timeoutId);
+    projectsState.requesting = false;
+    renderProjects();
+  }
+};
+
+const initProjects = () => {
+  // 재시도 버튼은 화면이 바뀔 때마다 새로 만들어지므로 이벤트 위임으로 처리한다.
+  projectsStatus.addEventListener('click', (event) => {
+    if (event.target.closest('.projects__retry')) loadProjects();
+  });
+  loadProjects();
+};
+
 // ---- 초기화 ---------------------------------------------------------------
 const init = () => {
   setTheme(getInitialTheme());
@@ -299,6 +448,7 @@ const init = () => {
   handleScroll(); // 새로고침 후 스크롤 위치가 남아 있어도 상태를 맞춘다.
   initReveal();
   initForm();
+  initProjects();
 };
 
 init();
