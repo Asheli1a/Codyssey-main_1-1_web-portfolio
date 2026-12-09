@@ -3,11 +3,148 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>포트폴리오</title>
+  <meta name="description" content="공학도 출신으로 AI를 배우고 있는 마리너1기_아쉘리아의 포트폴리오입니다.">
+  <title>마리너1기_아쉘리아 | 포트폴리오</title>
+  <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/style.css">
   <script src="js/main.js" defer></script>
 </head>
 <body>
-  <h1>연결 확인</h1>
+  <header class="site-header" id="site-header">
+    <nav class="nav" aria-label="주요 메뉴">
+      <a class="nav__logo" href="#hero">아쉘리아</a>
+
+      <button class="nav__toggle" id="nav-toggle" type="button" aria-controls="nav-menu" aria-expanded="false" aria-label="메뉴 열기">
+        <span class="nav__toggle-bar"></span>
+        <span class="nav__toggle-bar"></span>
+        <span class="nav__toggle-bar"></span>
+      </button>
+
+      <ul class="nav__menu" id="nav-menu">
+        <li><a class="nav__link" href="#about">소개</a></li>
+        <li><a class="nav__link" href="#skills">기술</a></li>
+        <li><a class="nav__link" href="#projects">프로젝트</a></li>
+        <li><a class="nav__link" href="#contact">연락</a></li>
+      </ul>
+
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="다크 모드로 전환" aria-pressed="false">
+        <span class="theme-toggle__icon" aria-hidden="true">🌙</span>
+      </button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" id="hero" aria-labelledby="hero-title">
+      <p class="hero__greeting">안녕하세요!</p>
+      <h1 class="hero__title" id="hero-title">마리너1기_아쉘리아입니다.</h1>
+      <p class="hero__tagline">공학도 출신으로 AI를 배우고자 합니다.</p>
+      <div class="hero__actions">
+        <a class="btn btn--primary" href="#projects">프로젝트 보기</a>
+        <a class="btn btn--secondary" href="#contact">연락하기</a>
+      </div>
+    </section>
+
+    <section class="section about reveal" id="about" aria-labelledby="about-title">
+      <h2 class="section__title" id="about-title">소개</h2>
+      <div class="about__content">
+        <img class="about__image" src="images/profile.svg" alt="아쉘리아의 프로필을 나타내는 파란색 원형 아바타 일러스트" width="240" height="240">
+        <div class="about__text">
+          <p>KAIST에서 전자공학을 전공하고 전산학 석사 과정을 마쳤습니다. 회로와 신호, 계산의 원리를 배우며 쌓은 공학적 사고를 바탕으로, 지금은 코디세이 AI 올인원 과정에서 AI와 소프트웨어 개발을 다시 처음부터 배우고 있습니다.</p>
+          <p>입학 연수에서는 WSL2와 Docker로 개발 환경을 직접 구성하고, 파이썬으로 터미널 퀴즈 게임을 만들었습니다. 이어서 반복문만으로 MAC(곱셈 누적) 연산을 구현한 Mini NPU 시뮬레이터를 만들며, AI 연산이 하드웨어에서 어떻게 가속되는지까지 정리했습니다.</p>
+          <p>AI가 코드를 빠르게 만들어 줄수록 원리를 이해하고 결과를 검증하는 사람의 역할이 더 중요해진다고 생각합니다. 그래서 직접 실행해 확인한 결과만 기록하고, 막혔던 과정과 해결 방법도 README에 남기는 습관을 지키고 있습니다.</p>
+          <dl class="about__facts">
+            <div class="about__fact">
+              <dt>학력</dt>
+              <dd>KAIST 전자공학 학사(2009), 전산학 석사(2013)</dd>
+            </div>
+            <div class="about__fact">
+              <dt>현재</dt>
+              <dd>코디세이 AI 올인원 과정 마리너 1기</dd>
+            </div>
+            <div class="about__fact">
+              <dt>관심 분야</dt>
+              <dd>AI 연산의 원리, 검증 가능한 개발 기록</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <section class="section skills reveal" id="skills" aria-labelledby="skills-title">
+      <h2 class="section__title" id="skills-title">기술</h2>
+      <p class="section__desc">아직 숙련 단계는 아닙니다. 과정에서 직접 실습해 본 도구와 지금 배우고 있는 기술을 구분해 정리했습니다.</p>
+      <div class="skills__groups">
+        <article class="skills__group">
+          <h3 class="skills__group-title">실습해 본 도구</h3>
+          <ul class="skills__list">
+            <li class="skills__item">Git · GitHub (SSH 인증, 커밋·푸시)</li>
+            <li class="skills__item">WSL2 · Docker (컨테이너, 볼륨, Compose)</li>
+            <li class="skills__item">Python (클래스, JSON 저장, unittest)</li>
+            <li class="skills__item">Markdown 문서화 (README, 검증 기록)</li>
+          </ul>
+        </article>
+        <article class="skills__group">
+          <h3 class="skills__group-title">지금 배우는 기술</h3>
+          <ul class="skills__list">
+            <li class="skills__item">HTML (시맨틱 마크업)</li>
+            <li class="skills__item">CSS (Flexbox, Grid, 반응형)</li>
+            <li class="skills__item">JavaScript (DOM, 이벤트, fetch)</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section class="section projects reveal" id="projects" aria-labelledby="projects-title">
+      <h2 class="section__title" id="projects-title">프로젝트</h2>
+      <p class="section__desc">GitHub에 공개한 저장소를 GitHub API로 불러와 보여 줍니다.</p>
+
+      <div class="projects__status" id="projects-status" role="status" aria-live="polite">
+        <p class="projects__message">프로젝트를 불러오는 중...</p>
+      </div>
+
+      <div class="projects__list" id="projects-list"></div>
+
+      <noscript>
+        <p class="projects__message">JavaScript가 꺼져 있어 프로젝트 목록을 불러올 수 없습니다. <a href="https://github.com/Asheli1a?tab=repositories">GitHub 저장소 목록</a>에서 확인해 주세요.</p>
+      </noscript>
+    </section>
+
+    <section class="section contact reveal" id="contact" aria-labelledby="contact-title">
+      <h2 class="section__title" id="contact-title">연락</h2>
+      <p class="section__desc">궁금한 점이나 함께 이야기하고 싶은 주제가 있다면 남겨 주세요.</p>
+
+      <form class="contact__form" id="contact-form" novalidate>
+        <div class="form__field">
+          <label class="form__label" for="contact-name">이름</label>
+          <input class="form__input" id="contact-name" name="name" type="text" autocomplete="name" required aria-describedby="contact-name-error">
+          <p class="form__error" id="contact-name-error" aria-live="polite"></p>
+        </div>
+
+        <div class="form__field">
+          <label class="form__label" for="contact-email">이메일</label>
+          <input class="form__input" id="contact-email" name="email" type="email" autocomplete="email" required aria-describedby="contact-email-error">
+          <p class="form__error" id="contact-email-error" aria-live="polite"></p>
+        </div>
+
+        <div class="form__field">
+          <label class="form__label" for="contact-message">메시지</label>
+          <textarea class="form__input form__textarea" id="contact-message" name="message" rows="6" required aria-describedby="contact-message-error"></textarea>
+          <p class="form__error" id="contact-message-error" aria-live="polite"></p>
+        </div>
+
+        <button class="btn btn--primary" type="submit">보내기</button>
+        <p class="form__success" id="form-success" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p class="site-footer__copy">&copy; 2026 마리너1기_아쉘리아</p>
+    <ul class="site-footer__links">
+      <li><a href="https://github.com/Asheli1a" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+    </ul>
+  </footer>
+
+  <button class="scroll-top" id="scroll-top" type="button" aria-label="페이지 맨 위로 이동">↑</button>
 </body>
 </html>
