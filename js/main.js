@@ -1,5 +1,5 @@
 // ==========================================================================
-// 포트폴리오 인터랙션 (3단계)
+// 포트폴리오 인터랙션 (3단계 인터랙션, 4단계 폼 검증)
 // 흐름: 이벤트 → 상태(state) 변경 → render 함수가 DOM을 갱신
 // 기준값은 아래 CONFIG에서만 바꾼다(README에 명시).
 // ==========================================================================
@@ -10,6 +10,7 @@ const CONFIG = {
   revealThreshold: 0.2, // 요소가 20% 보이면 스크롤 애니메이션 시작
   desktopMin: 768, // 이 폭(px) 이상이면 햄버거 대신 가로 메뉴
   themeKey: 'portfolio-theme', // localStorage 키
+  messageMinLength: 10, // 문의 메시지 최소 글자 수
 };
 
 // ---- 요소 선택 ------------------------------------------------------------
@@ -186,12 +187,118 @@ const initReveal = () => {
   revealTargets.forEach((el) => observer.observe(el));
 };
 
+// ---- 문의 폼 유효성 검사 ------------------------------------------------------
+// 흐름: 입력/제출 이벤트 → formState(오류, 성공 여부) 변경 → renderForm이 DOM 갱신
+const contactForm = document.querySelector('#contact-form');
+const formSuccess = document.querySelector('#form-success');
+const fieldNames = ['name', 'email', 'message'];
+
+const formState = {
+  errors: { name: '', email: '', message: '' }, // 빈 문자열이면 오류 없음
+  touched: { name: false, email: false, message: false }, // 사용자가 한 번이라도 입력/이탈한 필드
+  success: false, // 제출 성공 메시지 표시 여부
+};
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// 필드 값 하나를 검사해 오류 메시지를 돌려준다(오류가 없으면 빈 문자열).
+const validateField = (name, rawValue) => {
+  const value = rawValue.trim();
+
+  if (name === 'name') {
+    return value ? '' : '이름을 입력해 주세요.';
+  }
+  if (name === 'email') {
+    if (!value) return '이메일을 입력해 주세요.';
+    return EMAIL_PATTERN.test(value) ? '' : '올바른 이메일 형식이 아닙니다. 예: name@example.com';
+  }
+  if (name === 'message') {
+    if (!value) return '메시지를 입력해 주세요.';
+    return value.length >= CONFIG.messageMinLength
+      ? ''
+      : `메시지는 ${CONFIG.messageMinLength}자 이상 입력해 주세요.`;
+  }
+  return '';
+};
+
+const getField = (name) => contactForm.querySelector(`#contact-${name}`);
+const getErrorBox = (name) => contactForm.querySelector(`#contact-${name}-error`);
+
+// 상태 → DOM: 오류 메시지는 입력칸 바로 아래에 표시하고, 성공 메시지는 하단에 표시한다.
+const renderForm = () => {
+  fieldNames.forEach((name) => {
+    const message = formState.errors[name];
+    const field = getField(name);
+    field.classList.toggle('is-invalid', Boolean(message));
+    field.setAttribute('aria-invalid', String(Boolean(message)));
+    getErrorBox(name).textContent = message;
+  });
+  formSuccess.textContent = formState.success
+    ? '입력 내용을 확인했습니다. 지금은 화면에서만 처리되며 실제 전송은 되지 않습니다.'
+    : '';
+};
+
+const checkField = (name) => {
+  formState.errors[name] = validateField(name, getField(name).value);
+};
+
+const initForm = () => {
+  // input: 이미 만졌던 필드만 입력하는 즉시 다시 검사한다(처음부터 빨갛게 보이지 않게).
+  contactForm.addEventListener('input', (event) => {
+    const { name } = event.target;
+    if (!fieldNames.includes(name)) return;
+    formState.success = false;
+    if (formState.touched[name]) checkField(name);
+    renderForm();
+  });
+
+  // blur(포커스 이탈): 필드를 떠나는 순간 한 번 검사한다.
+  contactForm.addEventListener(
+    'blur',
+    (event) => {
+      const { name } = event.target;
+      if (!fieldNames.includes(name)) return;
+      formState.touched[name] = true;
+      checkField(name);
+      renderForm();
+    },
+    true
+  );
+
+  // submit: 기본 동작(페이지 새로고침)을 막고, 모든 필드를 검사한다.
+  contactForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+
+    fieldNames.forEach((name) => {
+      formState.touched[name] = true;
+      checkField(name);
+    });
+
+    const firstInvalid = fieldNames.find((name) => formState.errors[name]);
+    if (firstInvalid) {
+      formState.success = false;
+      renderForm();
+      getField(firstInvalid).focus(); // 첫 오류 칸으로 포커스를 옮긴다.
+      return;
+    }
+
+    contactForm.reset();
+    fieldNames.forEach((name) => {
+      formState.errors[name] = '';
+      formState.touched[name] = false;
+    });
+    formState.success = true;
+    renderForm();
+  });
+};
+
 // ---- 초기화 ---------------------------------------------------------------
 const init = () => {
   setTheme(getInitialTheme());
   renderMenu();
   handleScroll(); // 새로고침 후 스크롤 위치가 남아 있어도 상태를 맞춘다.
   initReveal();
+  initForm();
 };
 
 init();
