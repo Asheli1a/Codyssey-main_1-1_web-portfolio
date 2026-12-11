@@ -13,6 +13,8 @@ const CONFIG = {
   messageMinLength: 10, // 문의 메시지 최소 글자 수
   githubUser: 'Asheli1a', // Projects에 보여 줄 GitHub 계정
   apiTimeoutMs: 10000, // GitHub API 응답을 기다리는 최대 시간
+  cacheKey: 'portfolio-repos-cache', // 저장소 목록을 잠시 저장하는 localStorage 키
+  cacheTtlMs: 10 * 60 * 1000, // 저장한 목록을 새 응답처럼 쓰는 시간(10분)
 };
 
 // ---- 요소 선택 ------------------------------------------------------------
@@ -309,6 +311,8 @@ const projectsState = {
   repos: [],
   errorDetail: '',
   filter: FILTER_ALL, // 선택한 언어(원본 repos는 그대로 두고 화면에 그릴 때만 거른다)
+  source: 'network', // 목록의 출처: 'network'(방금 받음) | 'cache'(저장한 목록) | 'stale'(받기 실패해 옛 저장본 사용)
+  savedAt: 0, // 목록을 저장한 시각(밀리초)
   requesting: false, // 요청이 진행 중인지(중복 호출 방지용)
 };
 
@@ -348,6 +352,61 @@ const createRepoCard = (repo) => {
   `;
 };
 
+// ---- 응답 저장(localStorage) ---------------------------------------------------
+// 같은 IP에서 시간당 60회 제한을 넘기면 403이 오므로, 받은 목록을 잠시 저장해 두고 재사용한다.
+// 저장소가 막혀 있거나 값이 깨져 있어도 페이지가 멈추지 않도록 try/catch로 감싼다.
+const readCache = () => {
+  try {
+    const raw = localStorage.getItem(CONFIG.cacheKey);
+    if (!raw) return null;
+    const cache = JSON.parse(raw);
+    const isValid =
+      cache &&
+      cache.user === CONFIG.githubUser && // 다른 계정의 저장본은 쓰지 않는다
+      Array.isArray(cache.repos) &&
+      typeof cache.savedAt === 'number' &&
+      cache.savedAt <= Date.now(); // 시계가 어긋나 미래 시각이 적힌 저장본은 쓰지 않는다
+    return isValid ? cache : null;
+  } catch (error) {
+    return null;
+  }
+};
+
+const writeCache = (repos) => {
+  try {
+    // 카드에 필요한 값만 저장한다.
+    const slim = repos.map(
+      ({ name, description, html_url, language, stargazers_count, pushed_at }) => ({
+        name,
+        description,
+        html_url,
+        language,
+        stargazers_count,
+        pushed_at,
+      })
+    );
+    localStorage.setItem(
+      CONFIG.cacheKey,
+      JSON.stringify({ user: CONFIG.githubUser, savedAt: Date.now(), repos: slim })
+    );
+  } catch (error) {
+    // 저장하지 못해도 화면 표시에는 영향이 없다.
+  }
+};
+
+const clearCache = () => {
+  try {
+    localStorage.removeItem(CONFIG.cacheKey);
+  } catch (error) {
+    // 무시한다.
+  }
+};
+
+const formatAge = (savedAt) => {
+  const minutes = Math.max(1, Math.floor((Date.now() - savedAt) / 60000));
+  return minutes < 60 ? `${minutes}분 전` : `${Math.floor(minutes / 60)}시간 전`;
+};
+
 const getLanguage = (repo) => repo.language ?? FILTER_OTHER;
 
 // 저장소 언어를 중복 없이 모아 버튼 목록(전체 + 언어별 개수)을 만든다.
@@ -379,7 +438,7 @@ const renderFilter = () => {
 
 // 상태 → DOM
 const renderProjects = () => {
-  const { status, repos, errorDetail, filter } = projectsState;
+  const { status, repos, errorDetail, filter, source, savedAt } = projectsState;
   renderFilter();
 
   if (status === 'loading') {
@@ -407,8 +466,22 @@ const renderProjects = () => {
     return;
   }
 
-  // success: map으로 저장소 배열을 카드 HTML 배열로 바꿔 한 번에 넣는다.
-  projectsStatus.innerHTML = '';
+  // success: 저장한 목록을 보여 주는 경우에는 그 사실과 새로 불러오기 버튼을 먼저 알린다.
+  if (source === 'network') {
+    projectsStatus.innerHTML = '';
+  } else {
+    const notice =
+      source === 'stale'
+        ? `최신 목록을 불러오지 못해 ${formatAge(savedAt)}에 저장한 목록을 보여 줍니다.`
+        : `${formatAge(savedAt)}에 저장한 목록입니다.`;
+    projectsStatus.innerHTML = `
+      <p class="projects__message projects__notice">
+        ${escapeHtml(notice)}
+        <button class="projects__retry projects__linkbtn" type="button">${source === 'stale' ? '다시 시도' : '새로 불러오기'}</button>
+      </p>
+    `;
+  }
+  // map으로 저장소 배열을 카드 HTML 배열로 바꿔 한 번에 넣는다.
   const visibleRepos = filter === FILTER_ALL ? repos : repos.filter((repo) => getLanguage(repo) === filter);
   projectsList.innerHTML = visibleRepos.map(createRepoCard).join('');
 };
@@ -433,8 +506,25 @@ const getErrorDetail = (error) => {
   return '네트워크 연결을 확인한 뒤 다시 시도해 주세요.';
 };
 
-const loadProjects = async () => {
+// 목록을 상태에 넣는다(받아 온 것이든 저장해 둔 것이든 같은 방식으로 처리한다).
+const showRepos = (repos, source, savedAt) => {
+  projectsState.repos = repos;
+  projectsState.source = source;
+  projectsState.savedAt = savedAt;
+  projectsState.filter = FILTER_ALL; // 목록이 바뀌면 필터를 처음 상태로 되돌린다.
+  projectsState.status = repos.length > 0 ? 'success' : 'empty';
+};
+
+// force가 true이면 저장한 목록을 건너뛰고 항상 새로 요청한다(새로 불러오기, 다시 시도).
+const loadProjects = async ({ force = false } = {}) => {
   if (projectsState.requesting) return; // 요청 중에 재시도 버튼을 연타해도 중복 호출하지 않는다.
+
+  const cache = readCache();
+  if (!force && cache && Date.now() - cache.savedAt < CONFIG.cacheTtlMs) {
+    showRepos(cache.repos, 'cache', cache.savedAt); // 10분 안에 받은 목록이면 요청하지 않는다.
+    renderProjects();
+    return;
+  }
 
   projectsState.status = 'loading';
   projectsState.requesting = true;
@@ -455,17 +545,24 @@ const loadProjects = async () => {
     const data = await response.json();
     if (!Array.isArray(data)) throw new Error('예상하지 못한 응답 형식');
 
-    // 최근에 업데이트한 저장소가 먼저 오도록 정렬한다(원본 배열은 건드리지 않는다).
     // 포크한 저장소는 내가 만든 프로젝트가 아니므로 제외하고, filter는 원본을 바꾸지 않고 새 배열을 돌려준다.
-    projectsState.repos = data
+    // 최근에 업데이트한 저장소가 먼저 오도록 정렬한다.
+    const repos = data
       .filter((repo) => !repo.fork)
       .sort((a, b) => new Date(b.pushed_at) - new Date(a.pushed_at));
-    projectsState.filter = FILTER_ALL; // 다시 불러오면 필터를 처음 상태로 되돌린다.
-    projectsState.status = projectsState.repos.length > 0 ? 'success' : 'empty';
+
+    showRepos(repos, 'network', Date.now());
+    if (repos.length > 0) writeCache(repos);
+    else clearCache(); // 빈 목록은 저장하지 않는다(저장소를 만들면 바로 보이게).
   } catch (error) {
-    projectsState.repos = [];
-    projectsState.errorDetail = getErrorDetail(error);
-    projectsState.status = 'error';
+    if (cache) {
+      // 받지 못했지만 이전에 저장한 목록이 있으면 빈 화면 대신 그것을 보여 준다.
+      showRepos(cache.repos, 'stale', cache.savedAt);
+    } else {
+      projectsState.repos = [];
+      projectsState.errorDetail = getErrorDetail(error);
+      projectsState.status = 'error';
+    }
   } finally {
     window.clearTimeout(timeoutId);
     projectsState.requesting = false;
@@ -476,7 +573,7 @@ const loadProjects = async () => {
 const initProjects = () => {
   // 재시도 버튼은 화면이 바뀔 때마다 새로 만들어지므로 이벤트 위임으로 처리한다.
   projectsStatus.addEventListener('click', (event) => {
-    if (event.target.closest('.projects__retry')) loadProjects();
+    if (event.target.closest('.projects__retry')) loadProjects({ force: true });
   });
   // 필터 버튼도 다시 그려질 때마다 새로 만들어지므로 이벤트 위임으로 처리한다.
   projectsFilter.addEventListener('click', (event) => {

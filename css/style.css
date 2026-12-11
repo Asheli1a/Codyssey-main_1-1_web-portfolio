@@ -443,6 +443,25 @@ section[id] {
   }
 }
 
+/* 저장한 목록을 보여 줄 때의 안내 */
+.projects__notice {
+  font-size: 0.9rem;
+}
+
+.projects__linkbtn {
+  padding: 0 var(--space-xs);
+  font: inherit;
+  background: none;
+  border: 0;
+  color: var(--color-accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.projects__linkbtn:hover {
+  color: var(--color-primary-hover);
+}
+
 /* 언어별 필터 버튼 */
 .projects__filter {
   display: flex;
