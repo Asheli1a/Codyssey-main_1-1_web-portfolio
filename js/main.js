@@ -299,11 +299,16 @@ const initForm = () => {
 // status: 'loading'(요청 중) | 'success'(카드 표시) | 'error'(실패, 재시도 버튼) | 'empty'(목록 없음)
 const projectsStatus = document.querySelector('#projects-status');
 const projectsList = document.querySelector('#projects-list');
+const projectsFilter = document.querySelector('#projects-filter');
+
+const FILTER_ALL = '전체';
+const FILTER_OTHER = '기타'; // 언어 정보가 없는 저장소
 
 const projectsState = {
   status: 'loading',
   repos: [],
   errorDetail: '',
+  filter: FILTER_ALL, // 선택한 언어(원본 repos는 그대로 두고 화면에 그릴 때만 거른다)
   requesting: false, // 요청이 진행 중인지(중복 호출 방지용)
 };
 
@@ -343,9 +348,39 @@ const createRepoCard = (repo) => {
   `;
 };
 
+const getLanguage = (repo) => repo.language ?? FILTER_OTHER;
+
+// 저장소 언어를 중복 없이 모아 버튼 목록(전체 + 언어별 개수)을 만든다.
+const getFilterOptions = (repos) => {
+  const counts = new Map();
+  repos.forEach((repo) => {
+    const lang = getLanguage(repo);
+    counts.set(lang, (counts.get(lang) ?? 0) + 1);
+  });
+  return [{ lang: FILTER_ALL, count: repos.length }, ...[...counts].map(([lang, count]) => ({ lang, count }))];
+};
+
+// 상태 → DOM (필터 버튼)
+const renderFilter = () => {
+  const { status, repos, filter } = projectsState;
+  if (status !== 'success') {
+    projectsFilter.innerHTML = '';
+    return;
+  }
+  projectsFilter.innerHTML = getFilterOptions(repos)
+    .map(
+      ({ lang, count }) => `
+        <button class="projects__filter-btn" type="button" data-lang="${escapeHtml(lang)}" aria-pressed="${lang === filter}">
+          ${escapeHtml(lang)} <span class="projects__filter-count">${count}</span>
+        </button>`
+    )
+    .join('');
+};
+
 // 상태 → DOM
 const renderProjects = () => {
-  const { status, repos, errorDetail } = projectsState;
+  const { status, repos, errorDetail, filter } = projectsState;
+  renderFilter();
 
   if (status === 'loading') {
     projectsList.innerHTML = '';
@@ -374,7 +409,8 @@ const renderProjects = () => {
 
   // success: map으로 저장소 배열을 카드 HTML 배열로 바꿔 한 번에 넣는다.
   projectsStatus.innerHTML = '';
-  projectsList.innerHTML = repos.map(createRepoCard).join('');
+  const visibleRepos = filter === FILTER_ALL ? repos : repos.filter((repo) => getLanguage(repo) === filter);
+  projectsList.innerHTML = visibleRepos.map(createRepoCard).join('');
 };
 
 // HTTP 오류 코드별로 사용자에게 보여 줄 안내를 정한다.
@@ -420,7 +456,11 @@ const loadProjects = async () => {
     if (!Array.isArray(data)) throw new Error('예상하지 못한 응답 형식');
 
     // 최근에 업데이트한 저장소가 먼저 오도록 정렬한다(원본 배열은 건드리지 않는다).
-    projectsState.repos = [...data].sort((a, b) => new Date(b.pushed_at) - new Date(a.pushed_at));
+    // 포크한 저장소는 내가 만든 프로젝트가 아니므로 제외하고, filter는 원본을 바꾸지 않고 새 배열을 돌려준다.
+    projectsState.repos = data
+      .filter((repo) => !repo.fork)
+      .sort((a, b) => new Date(b.pushed_at) - new Date(a.pushed_at));
+    projectsState.filter = FILTER_ALL; // 다시 불러오면 필터를 처음 상태로 되돌린다.
     projectsState.status = projectsState.repos.length > 0 ? 'success' : 'empty';
   } catch (error) {
     projectsState.repos = [];
@@ -437,6 +477,13 @@ const initProjects = () => {
   // 재시도 버튼은 화면이 바뀔 때마다 새로 만들어지므로 이벤트 위임으로 처리한다.
   projectsStatus.addEventListener('click', (event) => {
     if (event.target.closest('.projects__retry')) loadProjects();
+  });
+  // 필터 버튼도 다시 그려질 때마다 새로 만들어지므로 이벤트 위임으로 처리한다.
+  projectsFilter.addEventListener('click', (event) => {
+    const button = event.target.closest('.projects__filter-btn');
+    if (!button) return;
+    projectsState.filter = button.dataset.lang;
+    renderProjects();
   });
   loadProjects();
 };

@@ -443,6 +443,44 @@ section[id] {
   }
 }
 
+/* 언어별 필터 버튼 */
+.projects__filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-md);
+}
+
+.projects__filter:empty {
+  display: none;
+}
+
+.projects__filter-btn {
+  padding: var(--space-xs) var(--space-sm);
+  color: var(--color-text);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color var(--transition), border-color var(--transition);
+}
+
+.projects__filter-btn:hover {
+  border-color: var(--color-primary);
+}
+
+.projects__filter-btn[aria-pressed="true"] {
+  color: var(--color-on-primary);
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.projects__filter-count {
+  margin-left: 2px;
+  font-size: 0.85em;
+  opacity: 0.8;
+}
+
 .projects__list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
