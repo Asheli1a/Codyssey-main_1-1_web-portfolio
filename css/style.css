@@ -525,7 +525,7 @@ section[id] {
 .project-card__name {
   margin-bottom: var(--space-xs);
   font-size: 1.1rem;
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .project-card__name a {
@@ -818,7 +818,7 @@ section[id] {
   margin: -1px;
   padding: 0;
   overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
 }
