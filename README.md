@@ -81,10 +81,15 @@ Codyssey-main_1-1_web-portfolio
 │   ├── profile.svg
 │   ├── favicon.svg
 │   └── screenshots
-└── README.md
+│       ├── desktop-light.webp
+│       ├── desktop-dark.webp
+│       ├── mobile-light.webp
+│       └── mobile-dark.webp
+├── README.md
+└── TROUBLESHOOTING.md
 ```
 
-index.html은 구조, css/style.css는 표현, js/main.js는 동작을 맡는다. 스타일시트와 스크립트는 외부 파일로 연결했고 스크립트에는 defer를 붙였다. 인라인 스타일과 onclick 속성은 쓰지 않았다.
+index.html은 구조, css/style.css는 표현, js/main.js는 동작을 맡는다. TROUBLESHOOTING.md에는 실습 중 예상과 다르게 동작한 점과 해결 과정을 따로 정리했다. 스타일시트와 스크립트는 외부 파일로 연결했고 스크립트에는 defer를 붙였다. 인라인 스타일과 onclick 속성은 쓰지 않았다.
 
 ## 5. 구현한 기능
 

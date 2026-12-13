@@ -682,7 +682,8 @@ const initTyping = () => {
   const render = () => {
     typed.textContent = chars.slice(0, count).join('');
     rest.textContent = chars.slice(count).join('');
-    tagline.classList.toggle('is-typing', count < chars.length);
+    // 마지막 글자까지 나오면 깜박이는 커서 클래스를 뗀다.
+    if (count >= chars.length) tagline.classList.remove('is-typing');
   };
 
   const step = () => {
