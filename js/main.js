@@ -15,6 +15,9 @@ const CONFIG = {
   apiTimeoutMs: 10000, // GitHub API 응답을 기다리는 최대 시간
   cacheKey: 'portfolio-repos-cache', // 저장소 목록을 잠시 저장하는 localStorage 키
   cacheTtlMs: 10 * 60 * 1000, // 저장한 목록을 새 응답처럼 쓰는 시간(10분)
+  formTimeoutMs: 10000, // 문의 전송 응답을 기다리는 최대 시간
+  typingStartDelayMs: 400, // 타이핑 효과를 시작하기 전 기다리는 시간
+  typingIntervalMs: 70, // 글자 하나를 더 보여 주는 간격
 };
 
 // ---- 요소 선택 ------------------------------------------------------------
@@ -195,12 +198,14 @@ const initReveal = () => {
 // 흐름: 입력/제출 이벤트 → formState(오류, 성공 여부) 변경 → renderForm이 DOM 갱신
 const contactForm = document.querySelector('#contact-form');
 const formSuccess = document.querySelector('#form-success');
+const submitButton = document.querySelector('#contact-submit');
 const fieldNames = ['name', 'email', 'message'];
 
 const formState = {
   errors: { name: '', email: '', message: '' }, // 빈 문자열이면 오류 없음
   touched: { name: false, email: false, message: false }, // 사용자가 한 번이라도 입력/이탈한 필드
-  success: false, // 제출 성공 메시지 표시 여부
+  status: 'idle', // 'idle' | 'sending' | 'success' | 'failed'
+  notice: '', // 전송 결과 안내 문구
 };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -237,9 +242,58 @@ const renderForm = () => {
     field.setAttribute('aria-invalid', String(Boolean(message)));
     getErrorBox(name).textContent = message;
   });
-  formSuccess.textContent = formState.success
-    ? '입력 내용을 확인했습니다. 지금은 화면에서만 처리되며 실제 전송은 되지 않습니다.'
-    : '';
+  const sending = formState.status === 'sending';
+  formSuccess.textContent = formState.notice;
+  formSuccess.classList.toggle('is-error', formState.status === 'failed');
+  formSuccess.classList.toggle('is-sending', sending);
+  submitButton.disabled = sending; // 전송 중에는 다시 누를 수 없게 한다.
+  submitButton.textContent = sending ? '보내는 중...' : '보내기';
+  contactForm.setAttribute('aria-busy', String(sending));
+};
+
+// 입력이 바뀌면 이전 전송 결과 안내를 지운다(전송 중에는 그대로 둔다).
+const clearNotice = () => {
+  if (formState.status === 'sending') return;
+  formState.status = 'idle';
+  formState.notice = '';
+};
+
+// 서버에 문의를 보낸다. 성공(2xx)이 아니면 상태 코드를 담은 오류를 던진다.
+const sendMessage = async () => {
+  const controller = new AbortController();
+  const timerId = window.setTimeout(() => controller.abort(), CONFIG.formTimeoutMs);
+  try {
+    const response = await fetch(contactForm.action, {
+      method: 'POST',
+      headers: { Accept: 'application/json' }, // 없으면 Formspree가 페이지 이동용 응답을 준다.
+      body: new FormData(contactForm),
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      const error = new Error(`HTTP ${response.status}`);
+      error.status = response.status;
+      throw error;
+    }
+  } finally {
+    window.clearTimeout(timerId);
+  }
+};
+
+const KEEP_NOTE = '작성한 내용은 그대로 남아 있습니다.';
+const getSendErrorMessage = (error) => {
+  if (error.status === 429) {
+    return `접수 한도를 넘어 지금은 보낼 수 없습니다. 잠시 뒤 다시 시도하거나 GitHub로 연락해 주세요. ${KEEP_NOTE}`;
+  }
+  if (error.status === 400 || error.status === 422) {
+    return `서버가 입력 내용을 받아들이지 않았습니다. 내용을 확인한 뒤 다시 보내 주세요. ${KEEP_NOTE}`;
+  }
+  if (error.name === 'AbortError') {
+    return `응답이 늦어 보내지 못했습니다. 잠시 뒤 다시 시도해 주세요. ${KEEP_NOTE}`;
+  }
+  if (error.status) {
+    return `메시지를 보내지 못했습니다(오류 ${error.status}). 잠시 뒤 다시 시도해 주세요. ${KEEP_NOTE}`;
+  }
+  return `네트워크 연결을 확인한 뒤 다시 시도해 주세요. ${KEEP_NOTE}`;
 };
 
 const checkField = (name) => {
@@ -251,7 +305,7 @@ const initForm = () => {
   contactForm.addEventListener('input', (event) => {
     const { name } = event.target;
     if (!fieldNames.includes(name)) return;
-    formState.success = false;
+    clearNotice();
     if (formState.touched[name]) checkField(name);
     renderForm();
   });
@@ -269,9 +323,10 @@ const initForm = () => {
     true
   );
 
-  // submit: 기본 동작(페이지 새로고침)을 막고, 모든 필드를 검사한다.
-  contactForm.addEventListener('submit', (event) => {
+  // submit: 기본 동작(페이지 이동)을 막고, 모든 필드를 검사한 뒤 통과하면 서버로 보낸다.
+  contactForm.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (formState.status === 'sending') return; // 전송 중 중복 제출 방지
 
     fieldNames.forEach((name) => {
       formState.touched[name] = true;
@@ -280,18 +335,29 @@ const initForm = () => {
 
     const firstInvalid = fieldNames.find((name) => formState.errors[name]);
     if (firstInvalid) {
-      formState.success = false;
+      clearNotice();
       renderForm();
       getField(firstInvalid).focus(); // 첫 오류 칸으로 포커스를 옮긴다.
       return;
     }
 
-    contactForm.reset();
-    fieldNames.forEach((name) => {
-      formState.errors[name] = '';
-      formState.touched[name] = false;
-    });
-    formState.success = true;
+    formState.status = 'sending';
+    formState.notice = '메시지를 보내는 중입니다...';
+    renderForm();
+
+    try {
+      await sendMessage();
+      contactForm.reset();
+      fieldNames.forEach((name) => {
+        formState.errors[name] = '';
+        formState.touched[name] = false;
+      });
+      formState.status = 'success';
+      formState.notice = '메시지를 보냈습니다. 감사합니다.';
+    } catch (error) {
+      formState.status = 'failed'; // 실패하면 입력 내용을 지우지 않는다.
+      formState.notice = getSendErrorMessage(error);
+    }
     renderForm();
   });
 };
@@ -585,6 +651,60 @@ const initProjects = () => {
   loadProjects();
 };
 
+// ---- 타이핑 효과(선택 과제) -----------------------------------------------
+// 히어로 소개 문장을 한 글자씩 보여 준다. 글자 수는 정해져 있으므로 setTimeout을 이어서 쓴다.
+// - 모션 줄이기 설정이면 효과 없이 원래 문장을 그대로 둔다.
+// - 보이는 글자는 aria-hidden으로 가리고, 전체 문장은 화면 밖 텍스트로 한 번에 읽히게 한다.
+// - 아직 나오지 않은 글자는 투명하게 두어 줄바꿈 위치와 높이가 변하지 않게 한다.
+const initTyping = () => {
+  const tagline = document.querySelector('#hero-tagline');
+  const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (!tagline || motionQuery.matches) return;
+
+  const fullText = tagline.textContent.trim();
+  const chars = Array.from(fullText);
+
+  const makeSpan = (className, text, hidden) => {
+    const span = document.createElement('span');
+    span.className = className;
+    span.textContent = text;
+    if (hidden) span.setAttribute('aria-hidden', 'true');
+    return span;
+  };
+  const typed = makeSpan('typing__typed', '', true);
+  const rest = makeSpan('typing__rest', fullText, true);
+  tagline.replaceChildren(makeSpan('visually-hidden', fullText, false), typed, rest);
+  tagline.classList.add('is-typing');
+
+  let count = 0;
+  let timerId = 0;
+
+  const render = () => {
+    typed.textContent = chars.slice(0, count).join('');
+    rest.textContent = chars.slice(count).join('');
+    tagline.classList.toggle('is-typing', count < chars.length);
+  };
+
+  const step = () => {
+    count += 1;
+    render();
+    if (count < chars.length) timerId = window.setTimeout(step, CONFIG.typingIntervalMs);
+  };
+
+  // 효과 도중 모션 줄이기가 켜지거나 페이지를 떠나면 타이머를 멈춘다.
+  const finishNow = () => {
+    window.clearTimeout(timerId);
+    count = chars.length;
+    render();
+  };
+  motionQuery.addEventListener('change', (event) => {
+    if (event.matches) finishNow();
+  });
+  window.addEventListener('pagehide', () => window.clearTimeout(timerId), { once: true });
+
+  timerId = window.setTimeout(step, CONFIG.typingStartDelayMs);
+};
+
 // ---- 초기화 ---------------------------------------------------------------
 const init = () => {
   setTheme(getInitialTheme());
@@ -593,6 +713,7 @@ const init = () => {
   initReveal();
   initForm();
   initProjects();
+  initTyping();
 };
 
 init();
