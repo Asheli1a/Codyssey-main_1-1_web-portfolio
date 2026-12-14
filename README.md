@@ -99,7 +99,7 @@ header, nav, main, section, article, footer를 사용했다. 내비게이션에�
 
 ### 5.2 반응형 CSS
 
-모바일을 기본으로 작성하고 768px과 1024px 이상에서 덮어쓰는 방식으로 구성했다. 색상, 글꼴, 간격은 :root의 변수로 정의했고 다크 모드 값은 [data-theme="dark"]에 따로 정의했다. 내비게이션은 Flexbox, 프로젝트 카드는 Grid의 auto-fit과 minmax를 사용했다. 버튼과 카드에는 hover 효과와 transition을 넣고 카드에는 box-shadow를 적용했다.
+모바일을 기본으로 작성하고 768px과 1024px 이상에서 덮어쓰는 방식으로 구성했다. 모바일을 기본으로 둔 이유는 좁은 화면의 한 줄 배치가 가장 단순해서, 넓은 화면에서는 칸과 여백을 더하기만 하면 되기 때문이다. 좁은 화면에서는 768px과 1024px 블록(약 127줄)이 적용되지 않아 덮어쓰는 규칙이 적다. 다만 CSS 파일은 하나라 내려받는 양은 기기와 관계없이 같고, 성능 차이를 측정하지는 않았다. 색상, 글꼴, 간격은 :root의 변수로 정의했고 다크 모드 값은 [data-theme="dark"]에 따로 정의했다. 내비게이션은 Flexbox, 프로젝트 카드는 Grid의 auto-fit과 minmax를 사용했다. 버튼과 카드에는 hover 효과와 transition을 넣고 카드에는 box-shadow를 적용했다.
 
 ### 5.3 인터랙션
 
@@ -128,7 +128,7 @@ fetch로 POST하고 Accept 헤더에 application/json을 넣어 페이지 이동
 
 ### 5.5 GitHub API 연동
 
-fetch와 async/await로 `https://api.github.com/users/Asheli1a/repos` 주소를 호출하고 try, catch, finally로 처리한다.
+fetch와 async/await로 `https://api.github.com/users/Asheli1a/repos` 주소를 호출하고 try, catch, finally로 처리한다. finally에서는 성공과 실패에 관계없이 시간 초과 타이머를 지우고 요청 중 표시를 푼 뒤 화면을 다시 그린다.
 
 | 상태 | 화면 |
 |---|---|
