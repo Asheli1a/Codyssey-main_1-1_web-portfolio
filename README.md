@@ -57,6 +57,7 @@ Hero, About, Skills, Projects, Contact, Footer 여섯 영역으로 구성한 단
 - 배포 주소: https://asheli1a.github.io/Codyssey-main_1-1_web-portfolio/
 - 저장소: https://github.com/Asheli1a/Codyssey-main_1-1_web-portfolio
 - 배포 방식: GitHub Pages, main 브랜치의 root 폴더
+- 로컬 실행: `git clone -b main https://github.com/Asheli1a/Codyssey-main_1-1_web-portfolio` 후 VS Code의 Live Server로 index.html을 연다. 설치할 패키지와 빌드 과정은 없다. 직접 확인은 Live Server와 배포 주소에서 했고, 파일을 더블클릭해 여는 방식은 모의 응답 테스트로만 확인했다.
 
 ## 3. 사용 기술
 
@@ -89,7 +90,7 @@ Codyssey-main_1-1_web-portfolio
 └── TROUBLESHOOTING.md
 ```
 
-index.html은 구조, css/style.css는 표현, js/main.js는 동작을 맡는다. TROUBLESHOOTING.md에는 실습 중 예상과 다르게 동작한 점과 해결 과정을 따로 정리했다. 스타일시트와 스크립트는 외부 파일로 연결했고 스크립트에는 defer를 붙였다. 인라인 스타일과 onclick 속성은 쓰지 않았다.
+index.html은 구조, css/style.css는 표현, js/main.js는 동작을 맡는다. TROUBLESHOOTING.md에는 실습 중 예상과 다르게 동작한 점과 해결 과정을 따로 정리했다. 스타일시트와 스크립트는 외부 파일로 연결했고 스크립트에는 defer를 붙였다. 인라인 스타일과 onclick 속성은 쓰지 않았다. 세 파일로 나눈 이유는 구조, 표현, 동작을 따로 고치기 위해서다. 색은 style.css만, 동작은 main.js만 보면 되고, HTML에 onclick이나 style을 섞지 않으니 한 파일을 고칠 때 다른 파일까지 끌려가지 않는다.
 
 ## 5. 구현한 기능
 
@@ -99,7 +100,7 @@ header, nav, main, section, article, footer를 사용했다. 내비게이션에�
 
 ### 5.2 반응형 CSS
 
-모바일을 기본으로 작성하고 768px과 1024px 이상에서 덮어쓰는 방식으로 구성했다. 모바일 퍼스트를 택한 이유는 좁은 화면의 한 줄 배치가 가장 단순해서, 넓은 화면에서는 칸과 여백을 더하기만 하면 되기 때문이다. 좁은 화면에서는 768px과 1024px 블록(약 127줄)이 적용되지 않아 덮어쓰는 규칙이 적다. 다만 CSS 파일은 하나라 내려받는 양은 기기와 관계없이 같고, 성능 차이를 측정하지는 않았다. 색상, 글꼴, 간격은 :root의 변수로 정의했고 다크 모드 값은 [data-theme="dark"]에 따로 정의했다. 내비게이션은 Flexbox, 프로젝트 카드는 Grid의 auto-fit과 minmax를 사용했다. 버튼과 카드에는 hover 효과와 transition을 넣고 카드에는 box-shadow를 적용했다.
+모바일을 기본으로 작성하고 768px과 1024px 이상에서 덮어쓰는 방식으로 구성했다. 모바일 퍼스트를 택한 이유는 좁은 화면의 한 줄 배치가 가장 단순해서, 넓은 화면에서는 칸과 여백을 더하기만 하면 되기 때문이다. 좁은 화면에서는 768px과 1024px 블록(약 127줄)이 적용되지 않아 덮어쓰는 규칙이 적다. 다만 CSS 파일은 하나라 내려받는 양은 기기와 관계없이 같고, 성능 차이를 측정하지는 않았다. 색상, 글꼴, 간격은 :root의 변수로 정의했고 다크 모드 값은 [data-theme="dark"]에 따로 정의했다. 변수로 관리하면 값 하나를 바꿀 때 쓰는 곳 모두에 반영된다. var()를 쓰는 줄이 150줄이고, 다크 모드는 색 변수 17개의 값만 다시 정의해 화면 전체 색을 바꾼다. 내비게이션은 Flexbox, 프로젝트 카드는 Grid의 auto-fit과 minmax를 사용했다. 버튼과 카드에는 hover 효과와 transition을 넣고 카드에는 box-shadow를 적용했다.
 
 ### 5.3 인터랙션
 
@@ -223,7 +224,7 @@ querySelector로 DOM을 선택하고, addEventListener로 이 이벤트가 생�
 <details>
 <summary>답변 보기</summary>
 
-화살표 함수는 콜백(다른 함수에 넘겨서 호출하게 하는 함수)을 짧게 쓰기 위해 썼다. addEventListener에 넘기는 핸들러와 forEach, map에 넘기는 함수가 모두 화살표 함수다. 구조분해 할당은 repo.description, repo.html_url처럼 매번 객체 이름을 붙이는 대신 description, url로 바로 꺼내 쓰기 위해 썼고, html_url은 꺼내면서 url로 이름을 바꿨다. map은 여러 저장소에서 저장소마다 카드 HTML 하나를 만들 때 썼고, 만든 배열은 join('')으로 이어 붙였다. filter는 조건에 맞는 저장소만 남길 때 썼다. 포크한 저장소를 빼는 데 쓰고, 언어별 필터 버튼을 눌렀을 때 선택한 언어의 저장소만 거르는 데도 쓴다. 이 문법들을 쓰지 않아도 일반 함수 정의와 return, 반복문으로 같은 기능을 만들 수 있지만, 사람이 쓰고 읽기 쉬운 방식이다. 또 map과 filter는 원래 배열을 그대로 두고 새 배열을 돌려주는데, 원래 배열을 바꾸는 sort는 filter가 돌려준 새 배열에 적용해 받아 온 원본 data를 건드리지 않게 했다. 언어 필터도 원본 repos는 그대로 두고 화면에 그릴 때만 새 배열로 거른다.
+화살표 함수는 콜백(다른 함수에 넘겨서 호출하게 하는 함수)을 짧게 쓰기 위해 썼다. addEventListener에 넘기는 핸들러와 forEach, map에 넘기는 함수가 모두 화살표 함수다. 구조분해 할당은 repo.description, repo.html_url처럼 매번 객체 이름을 붙이는 대신 description, url로 바로 꺼내 쓰기 위해 썼고, html_url은 꺼내면서 url로 이름을 바꿨다. map은 여러 저장소에서 저장소마다 카드 HTML 하나를 만들 때 썼고, 만든 배열은 join('')으로 이어 붙였다. filter는 조건에 맞는 저장소만 남길 때 썼다. 포크한 저장소를 빼는 데 쓰고, 언어별 필터 버튼을 눌렀을 때 선택한 언어의 저장소만 거르는 데도 쓴다. 이 문법들을 쓰지 않아도 일반 함수 정의와 return, 반복문으로 같은 기능을 만들 수 있지만, 사람이 쓰고 읽기 쉬운 방식이다. 또 map과 filter는 원래 배열을 그대로 두고 새 배열을 돌려주는데, 원래 배열을 바꾸는 sort는 filter가 돌려준 새 배열에 적용해 받아 온 원본 data를 건드리지 않게 했다. 언어 필터도 원본 repos는 그대로 두고 화면에 그릴 때만 새 배열로 거른다. 카드가 만들어지는 순서는 받은 data, filter(포크 제외), sort(최신 업데이트순), projectsState.repos에 저장, 그릴 때 filter(선택한 언어), map(createRepoCard), join(''), innerHTML이다.
 
 </details>
 
@@ -241,7 +242,7 @@ fetch로 데이터를 요청하고 await로 응답을 기다린다. 기다리는
 <details>
 <summary>답변 보기</summary>
 
-다크 모드를 예로 들면, 토글 버튼 클릭 이벤트가 상태 변수 state.theme을 바꾸고, 렌더 함수 renderTheme이 html 요소의 data-theme 속성을 바꾼다. 그러면 CSS의 [data-theme="dark"] 규칙이 적용되어 색 변수 값이 바뀌고 화면 전체 색이 바뀐다. 같은 테마 값을 localStorage에도 저장해 새로고침 후에도 다크 모드 여부가 유지된다. 이는 React의 상태 변경과 렌더링 흐름과 같은 구조이며, React는 상태가 바뀌면 화면을 자동으로 다시 그리지만 이번에는 렌더 함수를 직접 정의해서 상태를 바꿀 때마다 호출했다. 저장값을 읽는 코드가 defer 스크립트 안에 있어서 새로고침 때 첫 화면이 순간적으로 밝게 보이는 것도 이 흐름에서 렌더가 늦게 실행되기 때문이다.
+다크 모드를 예로 들면, 토글 버튼 클릭 이벤트가 상태 변수 state.theme을 바꾸고, 렌더 함수 renderTheme이 html 요소의 data-theme 속성을 바꾼다. 그러면 CSS의 [data-theme="dark"] 규칙이 적용되어 색 변수 값이 바뀌고 화면 전체 색이 바뀐다. 같은 테마 값을 localStorage에도 저장해 새로고침 후에도 다크 모드 여부가 유지된다. 이는 React의 상태 변경과 렌더링 흐름과 같은 구조이며, React는 상태가 바뀌면 화면을 자동으로 다시 그리지만 이번에는 렌더 함수를 직접 정의해서 상태를 바꿀 때마다 호출했다. 상태를 state, formState, projectsState 같은 객체로 모은 이유는 한 기능의 상태가 한곳에 있어 render 함수가 그 객체만 읽으면 화면을 그릴 수 있기 때문이다. 변수를 흩어 두어도 동작은 하지만 어떤 값이 화면에 영향을 주는지 찾기 어려워진다. 변수든 객체든 값을 바꾼다고 화면이 저절로 바뀌지는 않아서 바꾼 뒤 render를 직접 호출해야 하는 점은 같다. 저장값을 읽는 코드가 defer 스크립트 안에 있어서 새로고침 때 첫 화면이 순간적으로 밝게 보이는 것도 이 흐름에서 렌더가 늦게 실행되기 때문이다.
 
 </details>
 
